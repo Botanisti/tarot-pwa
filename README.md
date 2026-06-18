@@ -6,7 +6,10 @@ server-side image classifier identifies it → the app navigates to the card. Th
 custom, Thoth-style, **Finnish-language 78-card deck**.
 
 Full-stack, end-to-end: **data pipeline → model training (PyTorch/timm) → ONNX export →
-CPU inference API (FastAPI) → offline-capable Svelte PWA**.
+CPU inference API (FastAPI) → offline-capable Svelte PWA**, deployed live behind Caddy.
+
+**🔮 Live demo: [tarot.ennovate.fi](https://tarot.ennovate.fi)** — open on a phone, browse the
+deck, and use the **Recognize** tab to identify a real card with the camera.
 
 > **Scope of this repo.** This is a public **code & architecture showcase**. The actual card
 > *content* — book texts, scanned card artwork, and the trained model (which is derived from
@@ -26,6 +29,8 @@ CPU inference API (FastAPI) → offline-capable Svelte PWA**.
   comfortably in **~300–450 MB RAM on a 2-vCPU VPS**.
 - **Honest engineering iteration.** The interesting part below isn't the happy path — it's what
   the metrics *hid*, the distribution-shift bug, and the fixes. See [Engineering log](#engineering-log--what-was-observed-and-fixed).
+- **Shipped, not just built.** Deployed to a live VPS behind Caddy with automatic HTTPS,
+  co-existing with other apps on the box. See [Deployment](#deployment).
 
 ---
 
@@ -55,7 +60,7 @@ CPU inference API (FastAPI) → offline-capable Svelte PWA**.
 | Augmentation | **albumentations** + custom numpy noise/JPEG/occlusion | Turns 1 scan/card into a varied dataset that mimics phone-camera conditions. |
 | Inference API | **FastAPI + ONNX Runtime (CPU) + Pillow** | Tiny memory footprint; preprocessing kept byte-for-byte consistent with training. |
 | Client | **Svelte + Vite + vite-plugin-pwa** | Minimal runtime, small bundle, installable + offline — the explicit priority was a *light, fast* mobile PWA. |
-| Delivery | Docker + reverse proxy (Caddy/nginx), HTTPS | HTTPS is mandatory for camera access; static client + proxied `/recognize`. |
+| Delivery | **Docker + Caddy** reverse proxy, automatic HTTPS | HTTPS is mandatory for camera access; Caddy serves the static client + proxies `/api` and auto-provisions Let's Encrypt certs. |
 
 ---
 
@@ -99,9 +104,10 @@ Feeding clean scans through the live `/recognize` endpoint: **76/78 correct (97.
 *cups princess↔knight*). However, **confidences were low** (40/78 under 0.5). Root cause:
 **train/serve distribution shift** — training pastes the card onto a *background* with
 perspective, while the backend center-crops a *clean, full-frame* scan (no background, edges
-cropped). Real phone photos (a card sitting in a scene) should land closer to the training
-distribution. **Validating on real phone photos is the next gate** before deploy (see
-[Roadmap](#status--roadmap)).
+cropped). Real phone photos (a card in a scene, with background) land closer to the training
+distribution — **confirmed in field testing: 10/10 real phone shots recognized correctly at
+78–85% confidence**, versus the sub-0.5 confidences on clean scans. The "weak" metric was a
+distribution artifact, not a weak model.
 
 **3. A silent augmentation regression, caught before it poisoned training.**
 `albumentations` 1.x→2.x renamed the border parameter (`pad_mode`/`mode` → `border_mode`). With
@@ -117,6 +123,10 @@ API.
   document shrink and the scroll **clamp/jump**, hiding the new heading under the sticky bar.
   Fixed with a **measured** scroll (`getBoundingClientRect` of the bar + content) so the new
   section always lands just below the bar, plus a `min-height` to prevent the clamp.
+- *White overscroll/zoom background* on the live build: the dark theme didn't cover the
+  overscroll-bounce and pinch-zoom areas. Fixed with a solid dark base on `html` +
+  `color-scheme: dark`, and `minimum-scale=1.0` to block zoom-out below fit while keeping
+  zoom-in (iOS respects `minimum-scale` even though it ignores `maximum-scale`/`user-scalable`).
 
 ---
 
@@ -130,6 +140,33 @@ API.
 | Inference | CPU-only, ~tens of ms per image |
 | Server fit | runs on **2 vCPU / 3.7 GB** VPS, backend **~300–450 MB RAM** resident |
 | Client upload | camera frame downscaled to **~640 px JPEG** before POST |
+
+---
+
+## Deployment
+
+Live at **[tarot.ennovate.fi](https://tarot.ennovate.fi)** on a small VPS (Ubuntu 24.04, 2 vCPU /
+3.7 GB) that already runs other apps — the tarot stack slots in without disturbing them:
+
+```
+tarot.ennovate.fi → Caddy (443, auto-HTTPS)
+   ├── /  /assets  /cards/*   → static frontend (Vite dist)
+   └── /api/*                 → 127.0.0.1:8011 (Docker: FastAPI, strip_prefix /api)
+```
+
+- **Backend in Docker**, bound to `127.0.0.1` only (never exposed); the ONNX model is mounted as a
+  read-only volume, so the image itself stays content-free.
+- **Caddy** serves the static client and reverse-proxies `/api`, with automatic Let's Encrypt
+  certificates — no Certbot step. The client calls `/api/recognize` same-origin and Caddy strips
+  the `/api` prefix to the backend.
+
+Real-world gotchas hit and solved during deploy (documented under [`deploy/`](deploy/)):
+- Port 8000 was already taken by another app → ran the backend on **8011**.
+- Running `caddy validate` as root created the access log **root-owned**, breaking the caddy-user
+  reload with *permission denied* → `chown caddy:caddy`.
+- A reload wedged in `reloading` state → clean `systemctl restart`.
+- ACME needs the new DNS visible to **public** resolvers first → verified with `dig @8.8.8.8`
+  before reloading, so cert issuance didn't fail against a stale record.
 
 ---
 
@@ -182,8 +219,8 @@ npm install && npm run dev        # camera needs HTTPS (localhost is fine)
 | `train.py` → ONNX (+ export verification) | ✅ |
 | `backend/app.py` inference API + Docker | ✅ |
 | Svelte PWA (gallery · card · camera) | ✅ |
-| **Validate on real phone photos** | ⬜ next gate |
-| Deploy (Docker + reverse proxy + HTTPS) | ⬜ |
+| Validate on real phone photos | ✅ 10/10 correct @ 78–85% confidence |
+| Deploy (Docker + Caddy + auto-HTTPS) | ✅ live |
 
 ## Excluded content
 
