@@ -1,0 +1,9 @@
+# Normalisoi tekstitiedostojen rivinvaihdot (LF repossa)
+* text=auto eol=lf
+
+# Binäärit
+*.webp binary
+*.png binary
+*.onnx binary
+*.pdf binary
+*.woff2 binary

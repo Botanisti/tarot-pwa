@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dev-dist/
+.svelte-kit/
+*.local
+
+# Synkattu data (totuuden lähde on ../data, generoidaan npm run sync-data)
+src/data/cards.json
+public/cards/

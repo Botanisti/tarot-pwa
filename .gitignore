@@ -1,0 +1,64 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# --- ML-artefaktit ja datasetit (raskaita, generoituja) ---
+ml/dataset/
+ml/runs/
+ml/wandb/
+*.pt
+*.pth
+*.ckpt
+
+# Mallit: kortteihin koulutettu malli ei julkiseen repoon (tekijänoikeus + binääri)
+models/
+
+# --- Node / frontend ---
+node_modules/
+frontend/dist/
+frontend/.svelte-kit/
+frontend/dev-dist/
+*.local
+
+# --- Raskaat lähdeaineistot (alkuperäiset säilytetään koneella, ei gitissä) ---
+# Kirjan ja korttien PDF:t + renderöidyt väliaikaistiedostot.
+data/intake/
+data/work/cards_raw/
+data/work/pages/
+data/work/verify/
+data/work/contact_*.png
+.preview/
+
+# --- Proprietary korttisisältö: EI julkiseen repoon (kirjan tekijänoikeus) ---
+# Kirjan tekstit / korttien merkitykset
+data/cards.json
+data/cards/
+data/suits/
+# Skannatut korttikuvat + tarkistusleikkeet
+data/images/
+data/work/cards_check/
+# Design-handoff sisältää korttidataa (cards.js)
+design/
+/Tarot korttien mobiili-UI.zip
+
+# --- Lokit ---
+*.log
+
+# --- Käyttöjärjestelmä / editori ---
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# --- Docker / ympäristö ---
+.env
+*.env.local
+
+# QR-väliaikaistiedostot
+data/work/qr-*.png

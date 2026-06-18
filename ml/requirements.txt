@@ -1,0 +1,12 @@
+# Koulutus paikallisesti RTX 3080:lla (CUDA 12.x).
+# torch on jo asennettu (2.8.0+cu128). Jos ei, asenna ensin CUDA-buildi:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+torch>=2.4
+timm>=1.0.0
+albumentations>=1.4.0
+opencv-python-headless>=4.9
+pillow>=10.0
+numpy>=1.26
+onnx>=1.16
+onnxruntime>=1.18
+tqdm>=4.66
